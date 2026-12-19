@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cloudflare AI Chat — ModernHost</title>
+<style>
+  :root { --cloud:#4BAEF5; --midnight:#1C2B4A; --frost:#F5F7FA; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+         background: var(--frost); color: var(--midnight); height:100vh; display:flex; flex-direction:column; }
+  header { padding:12px 18px; background:#fff; border-bottom:1px solid #e6eaf0;
+           display:flex; align-items:center; gap:12px; }
+  header b { font-weight:700; }
+  header small { font-weight:400; color:#7b8aa0; }
+  .spacer { flex:1; }
+  select { padding:7px 10px; border:1px solid #cdd6e4; border-radius:10px; font-size:13px;
+           background:#fff; color:var(--midnight); cursor:pointer; outline:none; }
+  select:focus { border-color:var(--cloud); box-shadow:0 0 0 3px rgba(75,174,245,.25); }
+  #reset { padding:7px 12px; border:1px solid #cdd6e4; border-radius:10px; background:#fff;
+           color:#7b8aa0; font-size:13px; cursor:pointer; }
+  #log { flex:1; overflow-y:auto; padding:18px; display:flex; flex-direction:column; gap:12px; max-width:760px; width:100%; margin:0 auto; }
+  .msg { padding:11px 14px; border-radius:14px; max-width:80%; line-height:1.45; white-space:pre-wrap; word-wrap:break-word; }
+  .user { align-self:flex-end; background:var(--cloud); color:#fff; border-bottom-right-radius:4px; }
+  .bot  { align-self:flex-start; background:#fff; border:1px solid #e6eaf0; border-bottom-left-radius:4px; }
+  .err  { align-self:center; background:#fde8e8; color:#9b1c1c; font-size:13px; }
+  .blink::after { content:"▍"; animation:b 1s steps(2) infinite; color:var(--cloud); }
+  @keyframes b { 0%,50%{opacity:1} 51%,100%{opacity:0} }
+  form { display:flex; gap:10px; padding:14px 18px; background:#fff; border-top:1px solid #e6eaf0;
+         max-width:760px; width:100%; margin:0 auto; }
+  input { flex:1; padding:12px 14px; border:1px solid #cdd6e4; border-radius:12px; font-size:15px; outline:none; }
+  input:focus { border-color:var(--cloud); box-shadow:0 0 0 3px rgba(75,174,245,.25); }
+  button[type=submit] { padding:12px 18px; border:0; border-radius:12px; background:var(--cloud); color:#fff; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.6; cursor:not-allowed; }
+</style>
+</head>
+<body>
+  <header>
+    <b>Cloudflare AI</b><small>on ModernHost</small>
+    <span class="spacer"></span>
+    <select id="model" title="Choose a model">
+      {% for id, label in models.items() %}
+      <option value="{{ id }}" {% if id == default_model %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <button id="reset" type="button" title="Clear the conversation">New chat</button>
+  </header>
+  <div id="log">
+    <div class="msg bot">Hi! I'm running on Cloudflare Workers AI, on your ModernHost app. Ask me anything.</div>
+  </div>
+  <form id="f">
+    <input id="m" autocomplete="off" placeholder="Type a message…" required>
+    <button id="send" type="submit">Send</button>
+  </form>
+<script>
+const log = document.getElementById('log'), f = document.getElementById('f'),
+      m = document.getElementById('m'), send = document.getElementById('send'),
+      modelSel = document.getElementById('model'), reset = document.getElementById('reset');
+let history = [];
+
+function add(role, text) {
+  const d = document.createElement('div');
+  d.className = 'msg ' + (role === 'user' ? 'user' : role === 'error' ? 'err' : 'bot');
+  d.textContent = text || '';
+  log.appendChild(d); log.scrollTop = log.scrollHeight;
+  return d;
+}
+
+reset.addEventListener('click', () => {
+  history = [];
+  log.innerHTML = '';
+  add('bot', "New chat. What's on your mind?");
+});
+
+f.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = m.value.trim(); if (!text) return;
+  add('user', text); history.push({ role: 'user', content: text });
+  m.value = ''; send.disabled = true;
+
+  const bubble = add('bot', '');
+  bubble.classList.add('blink');
+  let full = '';
+
+  try {
+    const r = await fetch('/api/chat', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: history, model: modelSel.value }),
+    });
+
+    // Non-streaming error responses (e.g. 400/503) come back as JSON, not SSE.
+    if (!r.ok && (r.headers.get('content-type') || '').includes('application/json')) {
+      const data = await r.json();
+      bubble.remove(); add('error', data.error || 'Request failed.');
+      return;
+    }
+
+    const reader = r.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const events = buf.split('\n\n');
+      buf = events.pop();                      // keep the last partial frame
+      for (const frame of events) {
+        const ev = (frame.match(/event: (.*)/) || [])[1];
+        const dataLine = (frame.match(/data: (.*)/) || [])[1];
+        if (!dataLine) continue;
+        const payload = JSON.parse(dataLine);
+        if (ev === 'delta') { full += payload.text; bubble.textContent = full; log.scrollTop = log.scrollHeight; }
+        else if (ev === 'error') { bubble.remove(); add('error', payload.error); }
+      }
+    }
+    if (full) history.push({ role: 'assistant', content: full });
+  } catch {
+    bubble.remove(); add('error', 'Network error. Try again.');
+  } finally {
+    bubble.classList.remove('blink');
+    if (!bubble.textContent && bubble.parentNode) bubble.remove();
+    send.disabled = false; m.focus();
+  }
+});
+</script>
+</body>
+</html>
