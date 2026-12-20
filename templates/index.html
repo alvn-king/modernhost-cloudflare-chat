@@ -2,126 +2,302 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1C2B4A">
 <title>Cloudflare AI Chat — ModernHost</title>
 <style>
-  :root { --cloud:#4BAEF5; --midnight:#1C2B4A; --frost:#F5F7FA; }
-  * { box-sizing: border-box; }
-  body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-         background: var(--frost); color: var(--midnight); height:100vh; display:flex; flex-direction:column; }
-  header { padding:12px 18px; background:#fff; border-bottom:1px solid #e6eaf0;
-           display:flex; align-items:center; gap:12px; }
-  header b { font-weight:700; }
-  header small { font-weight:400; color:#7b8aa0; }
-  .spacer { flex:1; }
-  select { padding:7px 10px; border:1px solid #cdd6e4; border-radius:10px; font-size:13px;
-           background:#fff; color:var(--midnight); cursor:pointer; outline:none; }
-  select:focus { border-color:var(--cloud); box-shadow:0 0 0 3px rgba(75,174,245,.25); }
-  #reset { padding:7px 12px; border:1px solid #cdd6e4; border-radius:10px; background:#fff;
-           color:#7b8aa0; font-size:13px; cursor:pointer; }
-  #log { flex:1; overflow-y:auto; padding:18px; display:flex; flex-direction:column; gap:12px; max-width:760px; width:100%; margin:0 auto; }
-  .msg { padding:11px 14px; border-radius:14px; max-width:80%; line-height:1.45; white-space:pre-wrap; word-wrap:break-word; }
-  .user { align-self:flex-end; background:var(--cloud); color:#fff; border-bottom-right-radius:4px; }
-  .bot  { align-self:flex-start; background:#fff; border:1px solid #e6eaf0; border-bottom-left-radius:4px; }
-  .err  { align-self:center; background:#fde8e8; color:#9b1c1c; font-size:13px; }
-  .blink::after { content:"▍"; animation:b 1s steps(2) infinite; color:var(--cloud); }
-  @keyframes b { 0%,50%{opacity:1} 51%,100%{opacity:0} }
-  form { display:flex; gap:10px; padding:14px 18px; background:#fff; border-top:1px solid #e6eaf0;
-         max-width:760px; width:100%; margin:0 auto; }
-  input { flex:1; padding:12px 14px; border:1px solid #cdd6e4; border-radius:12px; font-size:15px; outline:none; }
-  input:focus { border-color:var(--cloud); box-shadow:0 0 0 3px rgba(75,174,245,.25); }
-  button[type=submit] { padding:12px 18px; border:0; border-radius:12px; background:var(--cloud); color:#fff; font-weight:600; cursor:pointer; }
-  button:disabled { opacity:.6; cursor:not-allowed; }
+  :root{
+    --cloud:#4BAEF5; --midnight:#1C2B4A; --frost:#F5F7FA; --line:#e6eaf0;
+    --muted:#7b8aa0; --sidebar:280px;
+    --safe-b:env(safe-area-inset-bottom,0px);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+       background:var(--frost);color:var(--midnight);overflow:hidden}
+  .app{display:flex;height:100dvh;height:100vh}
+
+  /* Sidebar — off-canvas drawer on mobile, docked column from 820px up */
+  .sidebar{position:fixed;inset:0 auto 0 0;width:var(--sidebar);max-width:85vw;
+           background:#fff;border-right:1px solid var(--line);z-index:40;
+           transform:translateX(-100%);transition:transform .22s ease;
+           display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+  .sidebar.open{transform:translateX(0)}
+  .sb-head{padding:14px 14px 10px;display:flex;align-items:center;gap:8px}
+  .sb-head b{font-size:15px}
+  .sb-head small{color:var(--muted);font-weight:400}
+  .newbtn{margin:0 14px 10px;padding:11px 14px;border:0;border-radius:12px;
+          background:var(--cloud);color:#fff;font-weight:600;font-size:14px;cursor:pointer;
+          display:flex;align-items:center;justify-content:center;gap:8px}
+  .newbtn:active{opacity:.85}
+  .convs{flex:1;overflow-y:auto;padding:4px 10px 14px;-webkit-overflow-scrolling:touch}
+  .conv{display:flex;align-items:center;gap:6px;padding:10px 10px;border-radius:10px;
+        cursor:pointer;color:var(--midnight);font-size:14px}
+  .conv:hover{background:var(--frost)}
+  .conv.active{background:rgba(75,174,245,.12)}
+  .conv .t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .conv .del{border:0;background:none;color:#c2cad6;font-size:16px;cursor:pointer;
+             padding:2px 6px;border-radius:8px;line-height:1}
+  .conv .del:hover{color:#e0564e;background:#fff}
+  .convs .empty{color:var(--muted);font-size:13px;text-align:center;padding:24px 10px}
+  .sb-foot{padding:10px 16px calc(12px + var(--safe-b));border-top:1px solid var(--line);
+           color:var(--muted);font-size:11px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .sb-foot a{color:var(--muted)}
+
+  .backdrop{position:fixed;inset:0;background:rgba(28,43,74,.4);z-index:30;opacity:0;
+            pointer-events:none;transition:opacity .22s}
+  .backdrop.show{opacity:1;pointer-events:auto}
+
+  /* Main column */
+  .main{flex:1;display:flex;flex-direction:column;min-width:0}
+  header{padding:10px 12px;padding-top:calc(10px + env(safe-area-inset-top,0px));
+         background:#fff;border-bottom:1px solid var(--line);
+         display:flex;align-items:center;gap:10px;min-height:54px}
+  .icon-btn{border:1px solid var(--line);background:#fff;border-radius:10px;width:38px;height:38px;
+            display:flex;align-items:center;justify-content:center;cursor:pointer;flex:0 0 auto}
+  .icon-btn svg{width:20px;height:20px;stroke:var(--midnight)}
+  .htitle{font-weight:700;font-size:15px;display:flex;align-items:baseline;gap:7px;min-width:0}
+  .htitle small{color:var(--muted);font-weight:400}
+  .spacer{flex:1}
+  .usage{font-size:12px;color:var(--muted);background:var(--frost);border:1px solid var(--line);
+         border-radius:999px;padding:5px 11px;white-space:nowrap;display:none;align-items:center;gap:6px}
+  .usage.show{display:inline-flex}
+  .usage .dot{width:7px;height:7px;border-radius:50%;background:#43b581}
+  .usage.warn .dot{background:#e9a23b}
+  select{padding:8px 10px;border:1px solid #cdd6e4;border-radius:10px;font-size:13px;
+         background:#fff;color:var(--midnight);cursor:pointer;outline:none;max-width:46vw}
+  select:focus{border-color:var(--cloud);box-shadow:0 0 0 3px rgba(75,174,245,.25)}
+
+  #log{flex:1;overflow-y:auto;padding:18px 14px;display:flex;flex-direction:column;gap:12px;
+       -webkit-overflow-scrolling:touch}
+  .wrap{max-width:760px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+  .msg{padding:11px 14px;border-radius:16px;max-width:85%;line-height:1.5;
+       white-space:pre-wrap;word-wrap:break-word;overflow-wrap:anywhere;font-size:15px}
+  .user{align-self:flex-end;background:var(--cloud);color:#fff;border-bottom-right-radius:5px}
+  .bot{align-self:flex-start;background:#fff;border:1px solid var(--line);border-bottom-left-radius:5px}
+  .err{align-self:center;background:#fde8e8;color:#9b1c1c;font-size:13px;border-radius:12px}
+  .blink::after{content:"▍";animation:b 1s steps(2) infinite;color:var(--cloud)}
+  @keyframes b{0%,50%{opacity:1}51%,100%{opacity:0}}
+
+  form{display:flex;gap:10px;padding:12px 14px calc(12px + var(--safe-b));background:#fff;
+       border-top:1px solid var(--line)}
+  .finner{max-width:760px;width:100%;margin:0 auto;display:flex;gap:10px;align-items:flex-end}
+  textarea{flex:1;padding:12px 14px;border:1px solid #cdd6e4;border-radius:14px;font-size:16px;
+           outline:none;resize:none;max-height:140px;font-family:inherit;line-height:1.4}
+  textarea:focus{border-color:var(--cloud);box-shadow:0 0 0 3px rgba(75,174,245,.25)}
+  .send{padding:0;border:0;border-radius:14px;background:var(--cloud);color:#fff;font-weight:600;
+        cursor:pointer;width:48px;height:48px;flex:0 0 auto;display:flex;align-items:center;justify-content:center}
+  .send svg{width:20px;height:20px;stroke:#fff;fill:none}
+  .send:disabled{opacity:.5;cursor:not-allowed}
+
+  @media(min-width:820px){
+    .sidebar{position:static;transform:none;max-width:var(--sidebar)}
+    .icon-btn.menu{display:none}
+    .backdrop{display:none}
+    select{max-width:none}
+  }
 </style>
 </head>
 <body>
-  <header>
-    <b>Cloudflare AI</b><small>on ModernHost</small>
-    <span class="spacer"></span>
-    <select id="model" title="Choose a model">
-      {% for id, label in models.items() %}
-      <option value="{{ id }}" {% if id == default_model %}selected{% endif %}>{{ label }}</option>
-      {% endfor %}
-    </select>
-    <button id="reset" type="button" title="Clear the conversation">New chat</button>
-  </header>
-  <div id="log">
-    <div class="msg bot">Hi! I'm running on Cloudflare Workers AI, on your ModernHost app. Ask me anything.</div>
-  </div>
-  <form id="f">
-    <input id="m" autocomplete="off" placeholder="Type a message…" required>
-    <button id="send" type="submit">Send</button>
-  </form>
-<script>
-const log = document.getElementById('log'), f = document.getElementById('f'),
-      m = document.getElementById('m'), send = document.getElementById('send'),
-      modelSel = document.getElementById('model'), reset = document.getElementById('reset');
-let history = [];
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="sb-head"><b>Cloudflare AI</b><small>on ModernHost</small></div>
+    <button class="newbtn" id="new">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      New chat
+    </button>
+    <div class="convs" id="convs"></div>
+    <div class="sb-foot">
+      <span>Hosted on ModernHost</span>
+      <a href="/__mh/logout">Sign out</a>
+    </div>
+  </aside>
+  <div class="backdrop" id="backdrop"></div>
 
-function add(role, text) {
-  const d = document.createElement('div');
-  d.className = 'msg ' + (role === 'user' ? 'user' : role === 'error' ? 'err' : 'bot');
-  d.textContent = text || '';
-  log.appendChild(d); log.scrollTop = log.scrollHeight;
-  return d;
+  <div class="main">
+    <header>
+      <button class="icon-btn menu" id="menu" aria-label="Conversations">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <div class="htitle"><span id="ctitle">New chat</span></div>
+      <span class="spacer"></span>
+      <span class="usage" id="usage" title="Your Cloudflare Workers AI usage today"><span class="dot"></span><span id="usage-t"></span></span>
+      <select id="model" title="Choose a model">
+        {% for id, label in models.items() %}
+        <option value="{{ id }}" {% if id == default_model %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </header>
+
+    <div id="log"><div class="wrap" id="wrap">
+      <div class="msg bot">Hi! I'm running on Cloudflare Workers AI, on your ModernHost app. Ask me anything.</div>
+    </div></div>
+
+    <form id="f"><div class="finner">
+      <textarea id="m" rows="1" autocomplete="off" placeholder="Type a message…" required></textarea>
+      <button class="send" id="send" type="submit" aria-label="Send">
+        <svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+      </button>
+    </div></form>
+  </div>
+</div>
+
+<script>
+const PERSIST = {{ 'true' if persist else 'false' }};
+const LS_KEY = 'mh_cf_chat_v1';
+const $ = (id) => document.getElementById(id);
+const log=$('log'), wrap=$('wrap'), f=$('f'), m=$('m'), send=$('send'),
+      modelSel=$('model'), convsEl=$('convs'), sidebar=$('sidebar'), backdrop=$('backdrop'),
+      ctitle=$('ctitle'), usageEl=$('usage'), usageT=$('usage-t');
+
+let state = { current: null, convs: {}, order: [] };  // convs[id] = {id,title,model,messages:[],updated}
+let streaming = false;
+
+// ── local cache (instant paint + fallback if the server/volume is unavailable) ──
+function loadLS(){ try { const d=JSON.parse(localStorage.getItem(LS_KEY)); if(d&&d.convs){state=d;} } catch {} }
+function saveLS(){ try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch {} }
+
+function esc(s){ return (s||'').replace(/[&<>]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+
+// ── drawer ──
+function openDrawer(o){ sidebar.classList.toggle('open',o); backdrop.classList.toggle('show',o); }
+$('menu').addEventListener('click',()=>openDrawer(!sidebar.classList.contains('open')));
+backdrop.addEventListener('click',()=>openDrawer(false));
+
+// ── render ──
+function renderConvs(){
+  convsEl.innerHTML='';
+  if(!state.order.length){ convsEl.innerHTML='<div class="empty">No saved chats yet.</div>'; return; }
+  for(const id of state.order){
+    const c=state.convs[id]; if(!c) continue;
+    const row=document.createElement('div'); row.className='conv'+(id===state.current?' active':'');
+    const t=document.createElement('div'); t.className='t'; t.textContent=c.title||'New chat';
+    const del=document.createElement('button'); del.className='del'; del.textContent='×'; del.title='Delete';
+    row.appendChild(t); row.appendChild(del);
+    row.addEventListener('click',(e)=>{ if(e.target===del) return; openConv(id); openDrawer(false); });
+    del.addEventListener('click',(e)=>{ e.stopPropagation(); delConv(id); });
+    convsEl.appendChild(row);
+  }
+}
+function renderMessages(){
+  wrap.innerHTML='';
+  const c=state.current&&state.convs[state.current];
+  if(!c || !c.messages.length){ addBubble('bot',"New chat. What's on your mind?"); return; }
+  for(const msg of c.messages) addBubble(msg.role==='user'?'user':'bot', msg.content);
+  log.scrollTop=log.scrollHeight;
+}
+function addBubble(role,text){
+  const d=document.createElement('div');
+  d.className='msg '+(role==='user'?'user':role==='error'?'err':'bot');
+  d.textContent=text||''; wrap.appendChild(d); log.scrollTop=log.scrollHeight; return d;
+}
+function setTitle(){ const c=state.current&&state.convs[state.current]; ctitle.textContent=c?c.title:'New chat'; }
+
+// ── conversation ops ──
+function newConv(){ state.current=null; renderMessages(); renderConvs(); setTitle(); m.focus(); }
+async function openConv(id){
+  state.current=id;
+  if(PERSIST){
+    try{ const r=await fetch('/api/conversations/'+encodeURIComponent(id));
+      if(r.ok){ const d=await r.json(); if(state.convs[id]) state.convs[id].messages=d.messages||[]; saveLS(); } }catch{}
+  }
+  renderMessages(); renderConvs(); setTitle();
+}
+async function delConv(id){
+  if(PERSIST){ try{ await fetch('/api/conversations/'+encodeURIComponent(id),{method:'DELETE'}); }catch{} }
+  delete state.convs[id]; state.order=state.order.filter(x=>x!==id);
+  if(state.current===id) state.current=null;
+  saveLS(); renderConvs(); renderMessages(); setTitle();
 }
 
-reset.addEventListener('click', () => {
-  history = [];
-  log.innerHTML = '';
-  add('bot', "New chat. What's on your mind?");
-});
-
-f.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const text = m.value.trim(); if (!text) return;
-  add('user', text); history.push({ role: 'user', content: text });
-  m.value = ''; send.disabled = true;
-
-  const bubble = add('bot', '');
-  bubble.classList.add('blink');
-  let full = '';
-
-  try {
-    const r = await fetch('/api/chat', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: history, model: modelSel.value }),
-    });
-
-    // Non-streaming error responses (e.g. 400/503) come back as JSON, not SSE.
-    if (!r.ok && (r.headers.get('content-type') || '').includes('application/json')) {
-      const data = await r.json();
-      bubble.remove(); add('error', data.error || 'Request failed.');
-      return;
+// ── server sync of the conversation list (server is source of truth) ──
+async function syncList(){
+  if(!PERSIST) { renderConvs(); return; }
+  try{
+    const r=await fetch('/api/conversations'); if(!r.ok) return;
+    const d=await r.json();
+    const serverOrder=[];
+    for(const c of d.conversations){
+      serverOrder.push(c.id);
+      state.convs[c.id]=Object.assign({messages:[]}, state.convs[c.id], {id:c.id,title:c.title,model:c.model,updated:c.updated_at});
     }
+    // drop local convs the server no longer has (another device deleted them)
+    for(const id of Object.keys(state.convs)) if(!serverOrder.includes(id) && id!==state.current) delete state.convs[id];
+    state.order=serverOrder;
+    saveLS(); renderConvs();
+  }catch{}
+}
 
-    const reader = r.body.getReader();
-    const dec = new TextDecoder();
-    let buf = '';
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buf += dec.decode(value, { stream: true });
-      const events = buf.split('\n\n');
-      buf = events.pop();                      // keep the last partial frame
-      for (const frame of events) {
-        const ev = (frame.match(/event: (.*)/) || [])[1];
-        const dataLine = (frame.match(/data: (.*)/) || [])[1];
-        if (!dataLine) continue;
-        const payload = JSON.parse(dataLine);
-        if (ev === 'delta') { full += payload.text; bubble.textContent = full; log.scrollTop = log.scrollHeight; }
-        else if (ev === 'error') { bubble.remove(); add('error', payload.error); }
+// ── usage meter ──
+async function loadUsage(){
+  try{
+    const r=await fetch('/api/usage'); const d=await r.json();
+    if(!d.ok){ usageEl.classList.remove('show'); return; }
+    usageT.textContent=d.used.toLocaleString()+' / '+d.limit.toLocaleString()+' Neurons today';
+    usageEl.classList.toggle('warn', d.remaining < d.limit*0.15);
+    usageEl.classList.add('show');
+  }catch{ usageEl.classList.remove('show'); }
+}
+
+// ── composer ──
+m.addEventListener('input',()=>{ m.style.height='auto'; m.style.height=Math.min(m.scrollHeight,140)+'px'; });
+m.addEventListener('keydown',(e)=>{ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); f.requestSubmit(); } });
+$('new').addEventListener('click',()=>{ newConv(); openDrawer(false); });
+
+f.addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  if(streaming) return;
+  const text=m.value.trim(); if(!text) return;
+
+  // ensure a conversation object exists locally
+  if(!state.current){
+    const id='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+    state.convs[id]={id,title:text.slice(0,60)||'New chat',model:modelSel.value,messages:[],updated:Date.now()};
+    state.order.unshift(id); state.current=id; renderConvs(); setTitle();
+  }
+  const conv=state.convs[state.current];
+  addBubble('user',text); conv.messages.push({role:'user',content:text}); saveLS();
+  m.value=''; m.style.height='auto'; streaming=true; send.disabled=true;
+
+  const bubble=addBubble('bot',''); bubble.classList.add('blink'); let full='';
+  try{
+    const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({messages:conv.messages,model:modelSel.value,conversation_id:conv.id})});
+    if(!r.ok && (r.headers.get('content-type')||'').includes('application/json')){
+      const data=await r.json(); bubble.remove(); addBubble('error',data.error||'Request failed.'); return;
+    }
+    const reader=r.body.getReader(), dec=new TextDecoder(); let buf='';
+    while(true){
+      const {value,done}=await reader.read(); if(done) break;
+      buf+=dec.decode(value,{stream:true});
+      const frames=buf.split('\n\n'); buf=frames.pop();
+      for(const frame of frames){
+        const ev=(frame.match(/event: (.*)/)||[])[1];
+        const dl=(frame.match(/data: (.*)/)||[])[1]; if(!dl) continue;
+        let p; try{ p=JSON.parse(dl); }catch{ continue; }
+        if(ev==='delta'){ full+=p.text; bubble.textContent=full; log.scrollTop=log.scrollHeight; }
+        else if(ev==='error'){ bubble.remove(); addBubble('error',p.error); }
+        else if(ev==='done' && p.conversation_id && p.conversation_id!==conv.id){
+          // server minted/confirmed an id — adopt it so saves line up
+          const old=conv.id, nid=p.conversation_id;
+          state.convs[nid]=Object.assign({},conv,{id:nid}); delete state.convs[old];
+          state.order=state.order.map(x=>x===old?nid:x); state.current=nid;
+        }
       }
     }
-    if (full) history.push({ role: 'assistant', content: full });
-  } catch {
-    bubble.remove(); add('error', 'Network error. Try again.');
-  } finally {
+    if(full){ state.convs[state.current].messages.push({role:'assistant',content:full}); saveLS(); renderConvs(); }
+  }catch{ bubble.remove(); addBubble('error','Network error. Try again.'); }
+  finally{
     bubble.classList.remove('blink');
-    if (!bubble.textContent && bubble.parentNode) bubble.remove();
-    send.disabled = false; m.focus();
+    if(!bubble.textContent && bubble.parentNode) bubble.remove();
+    streaming=false; send.disabled=false; m.focus();
+    loadUsage();
   }
 });
+
+// ── boot ──
+loadLS(); renderConvs(); renderMessages(); setTitle();
+syncList(); loadUsage();
 </script>
 </body>
 </html>
