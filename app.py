@@ -43,16 +43,18 @@ FREE_NEURONS_PER_DAY = 10000  # Cloudflare's free allocation, resets 00:00 UTC
 # model in this map, so a tampered client can't run (and bill) an arbitrary one.
 # Keep slugs current with the Workers AI catalogue.
 MODELS = {
-    "@cf/meta/llama-3.1-8b-instruct":           "Llama 3.1 8B (balanced)",
-    "@cf/meta/llama-4-scout-17b-16e-instruct":  "Llama 4 Scout 17B (most capable)",
-    "@cf/meta/llama-3.3-70b-instruct-fp8-fast":  "Llama 3.3 70B (powerful)",
-    "@cf/meta/llama-3.2-3b-instruct":           "Llama 3.2 3B (fastest)",
-    "@cf/qwen/qwen2.5-coder-32b-instruct":       "Qwen2.5 Coder 32B (coding)",
+    # Verified against the live Workers AI catalogue 2026-12-20. The old defaults
+    # llama-3.1-8b-instruct and llama-3.2-3b-instruct are PAST their deprecation
+    # date (5/30/2026) and off the current catalogue page, so they're dropped.
+    "@cf/meta/llama-4-scout-17b-16e-instruct":      "Llama 4 Scout 17B (default)",
+    "@cf/meta/llama-3.3-70b-instruct-fp8-fast":     "Llama 3.3 70B (most capable)",
+    "@cf/openai/gpt-oss-20b":                       "GPT-OSS 20B (fast)",
     "@cf/mistralai/mistral-small-3.1-24b-instruct": "Mistral Small 3.1 24B",
+    "@cf/qwen/qwen2.5-coder-32b-instruct":          "Qwen2.5 Coder 32B (coding)",
 }
-DEFAULT_MODEL = os.environ.get("CF_AI_MODEL", "@cf/meta/llama-3.1-8b-instruct")
+DEFAULT_MODEL = os.environ.get("CF_AI_MODEL", "@cf/meta/llama-4-scout-17b-16e-instruct")
 if DEFAULT_MODEL not in MODELS:
-    DEFAULT_MODEL = "@cf/meta/llama-3.1-8b-instruct"
+    DEFAULT_MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct"
 
 SYSTEM = os.environ.get(
     "CF_AI_SYSTEM",
