@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#1C2B4A">
 <title>Cloudflare AI Chat — ModernHost</title>
 <script>/* pre-paint theme: no flash of the wrong mode */
@@ -11,6 +11,7 @@
 }catch(e){}})();</script>
 <style>
   :root{
+    color-scheme:light;
     --bg:#F5F7FA; --panel:#ffffff; --panel-hover:#eef2f7;
     --text:#1C2B4A; --line:#e6eaf0; --muted:#7b8aa0;
     --cloud:#4BAEF5; --on-cloud:#fff; --active:rgba(75,174,245,.12);
@@ -18,6 +19,7 @@
     --sidebar:280px; --safe-b:env(safe-area-inset-bottom,0px);
   }
   :root[data-theme="dark"]{
+    color-scheme:dark;
     --bg:#0e1522; --panel:#19202e; --panel-hover:#222c3e;
     --text:#e7edf5; --line:#2b3650; --muted:#8a99b0;
     --cloud:#4BAEF5; --on-cloud:#06243d; --active:rgba(75,174,245,.18);
@@ -25,6 +27,7 @@
   }
   @media(prefers-color-scheme:dark){
     :root:not([data-theme="light"]){
+      color-scheme:dark;
       --bg:#0e1522; --panel:#19202e; --panel-hover:#222c3e;
       --text:#e7edf5; --line:#2b3650; --muted:#8a99b0;
       --cloud:#4BAEF5; --on-cloud:#06243d; --active:rgba(75,174,245,.18);
@@ -35,7 +38,7 @@
   html,body{height:100%}
   body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
        background:var(--bg);color:var(--text);overflow:hidden}
-  .app{display:flex;height:100vh;height:100dvh;overflow:hidden}
+  .app{display:flex;height:100vh;height:100dvh;height:var(--vh,100dvh);overflow:hidden}
 
   /* Sidebar — off-canvas drawer on mobile, docked column from 820px up */
   .sidebar{position:fixed;inset:0 auto 0 0;width:var(--sidebar);max-width:85vw;
@@ -205,6 +208,19 @@ themeBtn.addEventListener('click', () => applyTheme(currentTheme() === 'dark' ? 
   const meta = document.querySelector('meta[name=theme-color]');
   if (meta && !document.documentElement.getAttribute('data-theme'))
     meta.setAttribute('content', currentTheme() === 'dark' ? '#0e1522' : '#1C2B4A');
+})();
+
+// ── keep the composer above the on-screen keyboard ──
+// On mobile the keyboard shrinks the *visual* viewport but not the layout one,
+// so a fixed-height app would push the composer behind the keyboard. Pin the app
+// to visualViewport.height; on browsers without it, --vh stays unset and CSS
+// falls back to 100dvh.
+(function(){
+  const vv = window.visualViewport; if(!vv) return;
+  const setvh = () => document.documentElement.style.setProperty('--vh', vv.height + 'px');
+  vv.addEventListener('resize', setvh);
+  vv.addEventListener('scroll', setvh);
+  setvh();
 })();
 
 // ── local cache (instant paint + fallback if the server/volume is unavailable) ──
