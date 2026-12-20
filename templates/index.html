@@ -38,7 +38,7 @@
   html,body{height:100%}
   body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
        background:var(--bg);color:var(--text);overflow:hidden}
-  .app{display:flex;height:100vh;height:100dvh;height:var(--vh,100dvh);overflow:hidden}
+  .app{display:flex;height:100vh;height:100dvh;overflow:hidden}
 
   /* Sidebar — off-canvas drawer on mobile, docked column from 820px up */
   .sidebar{position:fixed;inset:0 auto 0 0;width:var(--sidebar);max-width:85vw;
@@ -82,10 +82,11 @@
   .htitle{font-weight:700;font-size:15px;display:flex;align-items:baseline;gap:7px;min-width:0}
   .htitle small{color:var(--muted);font-weight:400}
   .spacer{flex:1}
-  .usage{font-size:12px;color:var(--muted);background:var(--bg);border:1px solid var(--line);
-         border-radius:999px;padding:5px 11px;white-space:nowrap;display:none;align-items:center;gap:6px}
-  .usage.show{display:inline-flex}
-  .usage .dot{width:7px;height:7px;border-radius:50%;background:#43b581}
+  .usage{margin:2px 14px 12px;font-size:12px;color:var(--muted);background:var(--bg);
+         border:1px solid var(--line);border-radius:10px;padding:9px 12px;
+         display:none;align-items:center;gap:8px}
+  .usage.show{display:flex}
+  .usage .dot{width:7px;height:7px;border-radius:50%;background:#43b581;flex:0 0 auto}
   .usage.warn .dot{background:#e9a23b}
   /* theme toggle: show the icon for the mode you'd switch TO */
   #theme .moon{display:block} #theme .sun{display:none}
@@ -122,6 +123,7 @@
         cursor:pointer;width:48px;height:48px;flex:0 0 auto;display:flex;align-items:center;justify-content:center}
   .send svg{width:20px;height:20px;stroke:#fff;fill:none}
   .send:disabled{opacity:.5;cursor:not-allowed}
+  .composer-menu{width:48px;height:48px;flex:0 0 auto}
 
   @media(min-width:820px){
     .sidebar{position:static;transform:none;max-width:var(--sidebar)}
@@ -140,6 +142,7 @@
       New chat
     </button>
     <div class="convs" id="convs"></div>
+    <span class="usage" id="usage" title="Your Cloudflare Workers AI usage today"><span class="dot"></span><span id="usage-t"></span></span>
     <div class="sb-foot">
       <span>Hosted on ModernHost</span>
       <a href="/__mh/logout">Sign out</a>
@@ -149,16 +152,12 @@
 
   <div class="main">
     <header>
-      <button class="icon-btn menu" id="menu" aria-label="Conversations">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
-      </button>
       <div class="htitle"><span id="ctitle">New chat</span></div>
       <span class="spacer"></span>
       <button class="icon-btn" id="theme" aria-label="Toggle dark mode" title="Toggle dark mode">
         <svg class="moon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
         <svg class="sun" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v2.5M12 20v2.5M3.5 12H1M23 12h-2.5M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/></svg>
       </button>
-      <span class="usage" id="usage" title="Your Cloudflare Workers AI usage today"><span class="dot"></span><span id="usage-t"></span></span>
       <select id="model" title="Choose a model">
         {% for id, label in models.items() %}
         <option value="{{ id }}" {% if id == default_model %}selected{% endif %}>{{ label }}</option>
@@ -171,6 +170,9 @@
     </div></div>
 
     <form id="f"><div class="finner">
+      <button class="icon-btn menu composer-menu" id="menu" type="button" aria-label="Conversations">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
       <textarea id="m" rows="1" autocomplete="off" placeholder="Type a message…" required></textarea>
       <button class="send" id="send" type="submit" aria-label="Send">
         <svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
@@ -208,19 +210,6 @@ themeBtn.addEventListener('click', () => applyTheme(currentTheme() === 'dark' ? 
   const meta = document.querySelector('meta[name=theme-color]');
   if (meta && !document.documentElement.getAttribute('data-theme'))
     meta.setAttribute('content', currentTheme() === 'dark' ? '#0e1522' : '#1C2B4A');
-})();
-
-// ── keep the composer above the on-screen keyboard ──
-// On mobile the keyboard shrinks the *visual* viewport but not the layout one,
-// so a fixed-height app would push the composer behind the keyboard. Pin the app
-// to visualViewport.height; on browsers without it, --vh stays unset and CSS
-// falls back to 100dvh.
-(function(){
-  const vv = window.visualViewport; if(!vv) return;
-  const setvh = () => document.documentElement.style.setProperty('--vh', vv.height + 'px');
-  vv.addEventListener('resize', setvh);
-  vv.addEventListener('scroll', setvh);
-  setvh();
 })();
 
 // ── local cache (instant paint + fallback if the server/volume is unavailable) ──

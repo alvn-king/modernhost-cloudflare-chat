@@ -120,40 +120,77 @@ def init_auth(app):
 _LOGIN_HTML = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sign in</title>
+<meta name="theme-color" content="#1C2B4A">
+<title>Sign in \u2014 ModernHost</title>
+<script>/* match the chat app's theme before first paint */
+(function(){try{var t=localStorage.getItem('mh_cf_theme');
+  if(t==='dark'||t==='light'){document.documentElement.setAttribute('data-theme',t);}
+}catch(e){}})();</script>
 <style>
-  :root{--midnight:#1C2B4A;--cloud:#4BAEF5;--frost:#F5F7FA}
+  :root{color-scheme:light;
+        --bg:#F5F7FA;--bg2:#eef4fb;--panel:#fff;--panel-hover:#eef2f7;
+        --text:#1C2B4A;--line:#eef1f5;--muted:#6b7280;--cloud:#4BAEF5;--red:#E01414;
+        --shadow:rgba(28,43,74,.08)}
+  :root[data-theme="dark"]{color-scheme:dark;
+        --bg:#0e1522;--bg2:#131d2f;--panel:#19202e;--panel-hover:#222c3e;
+        --text:#e7edf5;--line:#2b3650;--muted:#8a99b0;--cloud:#4BAEF5;--red:#E01414;
+        --shadow:rgba(0,0,0,.4)}
+  @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
+        --bg:#0e1522;--bg2:#131d2f;--panel:#19202e;--panel-hover:#222c3e;
+        --text:#e7edf5;--line:#2b3650;--muted:#8a99b0;--cloud:#4BAEF5;--red:#E01414;
+        --shadow:rgba(0,0,0,.4)}}
   *{box-sizing:border-box}
   body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif;
-       background:var(--frost);color:var(--midnight);display:flex;min-height:100vh;
-       align-items:center;justify-content:center;padding:24px}
-  .card{background:#fff;border:1px solid #eef1f5;border-radius:20px;
-        box-shadow:0 10px 40px rgba(28,43,74,.08);padding:32px;max-width:360px;width:100%}
-  h1{font-size:18px;margin:0 0 4px}
-  p{color:#6b7280;font-size:13px;margin:0 0 20px;line-height:1.5}
-  .btn{display:block;width:100%;text-align:center;padding:11px 16px;border-radius:12px;
-       font-size:14px;font-weight:600;text-decoration:none;border:0;cursor:pointer}
-  .sso{background:var(--cloud);color:#fff;margin-bottom:14px}
-  .divider{display:flex;align-items:center;gap:10px;color:#9ca3af;font-size:12px;margin:14px 0}
-  .divider::before,.divider::after{content:"";flex:1;height:1px;background:#eef1f5}
-  input{width:100%;padding:11px 12px;border:1px solid #e5e7eb;border-radius:12px;font-size:14px;margin-bottom:10px}
-  .pw{background:var(--midnight);color:#fff}
-  .err{background:#fef2f2;border:1px solid #fee2e2;color:#b91c1c;font-size:13px;
-       border-radius:10px;padding:8px 12px;margin-bottom:16px}
-  .foot{color:#9ca3af;font-size:11px;text-align:center;margin-top:18px}
+       background:linear-gradient(135deg,var(--bg2),var(--bg));color:var(--text);
+       display:flex;min-height:100vh;min-height:100dvh;align-items:center;justify-content:center;padding:24px}
+  .wrap{width:100%;max-width:360px}
+  .brand{text-align:center;margin-bottom:26px}
+  .logo{height:38px;width:auto;color:var(--text);display:block;margin:0 auto 12px}
+  .brand p{color:var(--muted);font-size:13px;margin:0}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:20px;
+        box-shadow:0 10px 40px var(--shadow);padding:26px}
+  .lead{color:var(--muted);font-size:13px;margin:0 0 18px;line-height:1.55;text-align:center}
+  .btn{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;
+       padding:13px 16px;border-radius:12px;font-size:15px;font-weight:600;
+       text-decoration:none;border:0;cursor:pointer;font-family:inherit}
+  .sso{background:var(--red);color:#fff}
+  .sso:hover{opacity:.92}
+  .bicon{height:18px;width:auto;flex:0 0 auto}
+  .divider{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px;margin:16px 0}
+  .divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--line)}
+  input{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:15px;
+        margin-bottom:10px;background:var(--panel);color:var(--text)}
+  input:focus{outline:none;border-color:var(--cloud);box-shadow:0 0 0 3px rgba(75,174,245,.25)}
+  .pw{background:var(--panel-hover);color:var(--text);border:1px solid var(--line)}
+  .err{background:var(--panel-hover);border:1px solid var(--line);color:var(--red);font-size:13px;
+       border-radius:10px;padding:9px 12px;margin-bottom:16px}
+  .foot{color:var(--muted);font-size:11px;text-align:center;margin-top:18px;opacity:.85}
 </style></head>
-<body><div class="card">
-  <h1>This app is private</h1>
-  <p>Sign in to continue.</p>
-  {% if error %}<div class="err">{{ error }}</div>{% endif %}
-  {% if sso_link %}<a class="btn sso" href="{{ sso_link }}">Sign in with ModernHost</a>{% endif %}
-  {% if password_on %}
-    {% if sso_link %}<div class="divider">or</div>{% endif %}
-    <form method="POST" action="/__mh/login">
-      <input type="password" name="password" placeholder="Password" autofocus>
-      <button class="btn pw" type="submit">Enter</button>
-    </form>
-  {% endif %}
+<body><div class="wrap">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 520 80" role="img" aria-label="ModernHost">
+      <path d="M 10,60 Q 10,40 27,40 Q 27,20 48,20 Q 64,11 77,25 Q 88,16 99,25 Q 117,25 117,44 Q 130,44 130,61 Q 130,76 109,76 L 22,76 Q 0,76 10,60 Z"
+        fill="#E01414" stroke="#1C2B4A" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/>
+      <text x="148" y="62" font-family="'Helvetica Neue',Helvetica,Arial,sans-serif" font-size="48" letter-spacing="-1">
+        <tspan font-weight="700" fill="currentColor">Modern</tspan><tspan font-weight="400" fill="currentColor">Host</tspan><tspan font-size="30" font-weight="700" fill="#4BAEF5">.co</tspan>
+      </text>
+    </svg>
+    <p>Sign in to continue</p>
+  </div>
+  <div class="card">
+    <p class="lead">This app is private. Sign in with your ModernHost account to continue.</p>
+    {% if error %}<div class="err">{{ error }}</div>{% endif %}
+    {% if sso_link %}<a class="btn sso" href="{{ sso_link }}">
+      <svg class="bicon" viewBox="0 0 140 96" fill="currentColor" aria-hidden="true"><path d="M 10,60 Q 10,40 27,40 Q 27,20 48,20 Q 64,11 77,25 Q 88,16 99,25 Q 117,25 117,44 Q 130,44 130,61 Q 130,76 109,76 L 22,76 Q 0,76 10,60 Z"/></svg>
+      Sign in with ModernHost</a>{% endif %}
+    {% if password_on %}
+      {% if sso_link %}<div class="divider">or</div>{% endif %}
+      <form method="POST" action="/__mh/login">
+        <input type="password" name="password" placeholder="Password" autofocus>
+        <button class="btn pw" type="submit">Enter</button>
+      </form>
+    {% endif %}
+  </div>
   <div class="foot">Hosted on ModernHost</div>
 </div></body></html>
 """
